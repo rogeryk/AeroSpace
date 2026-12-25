@@ -34,7 +34,7 @@ public final class VolumePanel: NSPanelHud {
 }
 
 struct VolumeView: View {
-    @State var volume: Float? = nil
+    let volume: Float?
 
     @Environment(\.colorScheme) var colorScheme: ColorScheme
     private var barColor: Color {

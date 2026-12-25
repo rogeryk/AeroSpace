@@ -42,8 +42,14 @@ public final class SecureInputPanel: NSPanelHud {
     }
 }
 
+@MainActor
+final class SecureInputViewModel: ObservableObject {
+    @Published var isMinimized: Bool = true
+}
+
 struct SecureInputView: View {
-    @State var isMinimized: Bool = true
+    @StateObject private var model = SecureInputViewModel()
+    private var isMinimized: Bool { model.isMinimized }
 
     @Environment(\.colorScheme) var colorScheme: ColorScheme
     private var fontColor: Color {
@@ -71,7 +77,7 @@ struct SecureInputView: View {
             if !isMinimized {
                 SecureInputPanel.shared.refresh()
             }
-            isMinimized.toggle()
+            model.isMinimized.toggle()
             SecureInputPanel.shared.updateFrame(isMinimized: isMinimized)
         }
         .frame(
