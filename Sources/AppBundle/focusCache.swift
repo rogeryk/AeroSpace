@@ -95,8 +95,14 @@ private let pointerClickActivationWindow: TimeInterval = 0.6
            nativeFocused.app.pid != oldWindow.app.pid,
            let targetWorkspace = nativeFocused.visualWorkspace,
            targetWorkspace != oldFocus.workspace,
-           oldFocus.workspace.isVisible
+           oldFocus.workspace.isVisible,
+           isDefaultHttpsHandler(nativeFocused.app),
+           let clickDate = lastPointerClickDate,
+           clickDate.distance(to: .now) < pointerClickActivationWindow
         {
+            // Clicking a link activates the browser on its existing window first, and only then creates
+            // and focuses a new window. Keep the current workspace visible during that short gap so the
+            // new window can be placed without flashing the browser's old workspace.
             crossAppActivationGeneration += 1
             let generation = crossAppActivationGeneration
             pendingCrossAppActivation = CrossAppActivation(
@@ -107,19 +113,11 @@ private let pointerClickActivationWindow: TimeInterval = 0.6
                 visibleWorkspaces: globalUnsortedMonitorInfos.map { (topLeftCorner: $0.rect.topLeftCorner, workspace: $0.visibleWorkspace) },
                 timestamp: .now,
             )
-            if isDefaultHttpsHandler(nativeFocused.app),
-               let clickDate = lastPointerClickDate,
-               clickDate.distance(to: .now) < pointerClickActivationWindow
-            {
-                // Clicking a link activates the browser on its existing window first, and only then creates
-                // and focuses a new window. Keep the current workspace visible during that short gap so the
-                // new window can be placed without flashing the browser's old workspace.
-                deferSwitch = true
-                deferredActivationSwitch = DeferredActivationSwitch(generation: generation, targetWindowId: nativeFocused.windowId)
-                Task.startUnstructured { @MainActor in
-                    try? await Task.sleep(for: deferredActivationSwitchDelay)
-                    commitDeferredActivationSwitch(generation: generation)
-                }
+            deferSwitch = true
+            deferredActivationSwitch = DeferredActivationSwitch(generation: generation, targetWindowId: nativeFocused.windowId)
+            Task.startUnstructured { @MainActor in
+                try? await Task.sleep(for: deferredActivationSwitchDelay)
+                commitDeferredActivationSwitch(generation: generation)
             }
         }
         if !deferSwitch {
