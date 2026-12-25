@@ -25,12 +25,13 @@ final class MacWindow: Window {
     static func getOrRegister(windowId: OpaqueWindowId, macApp: MacApp) async throws -> MacWindow {
         if let existing = allWindowsMap[windowId] { return existing }
         let rect = try await macApp.getAxRect(windowId, .cancellable)
+        let pendingActivation = isStartup ? nil : crossAppActivationForNewWindow(windowId: windowId, appPid: macApp.pid)
         let data = try await unbindAndGetBindingDataForNewWindow(
             windowId,
             macApp,
             isStartup
                 ? (rect?.center.monitorApproximation ?? mainMonitorInfo).visibleWorkspace
-                : globalFocus.workspace,
+                : (pendingActivation?.sourceWorkspace ?? globalFocus.workspace),
             window: nil,
             .cancellable,
         )
@@ -39,6 +40,11 @@ final class MacWindow: Window {
         if let existing = allWindowsMap[windowId] { return existing }
         let window = MacWindow(windowId, macApp, lastFloatingSize: rect?.size, parent: data.parent, adaptiveWeight: data.adaptiveWeight, index: data.index)
         allWindowsMap[windowId] = window
+        if let pendingActivation {
+            consumeCrossAppActivation(pendingActivation)
+            restoreVisibleWorkspaces(pendingActivation.visibleWorkspaces)
+            _ = window.focusWindow()
+        }
 
         try await debugWindowsIfRecording(window, .cancellable)
         if try await !restoreClosedWindowsCacheIfNeeded(newlyDetectedWindow: window) {
